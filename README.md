@@ -143,3 +143,15 @@ Os scripts de `init/` só rodam quando o volume está vazio. Se quiser recriar
 tudo do zero (**apaga os dados**): `docker compose down -v && docker compose up -d --build`.
 
 Se mexer nos arquivos da pasta `web/`, rode `docker compose up -d --build` para atualizar a interface.
+
+-----------------------------------------------------------------------------
+
+Backup
+
+
+docker exec contas_casa_db pg_dump -U casa -d contas_casa --clean --if-exists -f /tmp/backup.sql
+docker cp contas_casa_db:/tmp/backup.sql ".\backup-contas.sql"
+
+
+docker cp ".\backup-contas.sql" contas_casa_db:/tmp/backup.sql
+docker exec contas_casa_db psql -U casa -d contas_casa -f /tmp/backup.sql
