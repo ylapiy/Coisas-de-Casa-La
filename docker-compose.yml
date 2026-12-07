@@ -1,0 +1,40 @@
+# As configurações (senha, usuário, portas) ficam no arquivo .env
+# O docker compose lê o .env desta pasta automaticamente.
+
+services:
+  db:
+    image: postgres:16
+    container_name: contas_casa_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-contas_casa}
+      POSTGRES_USER: ${POSTGRES_USER:-casa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ:-America/Fortaleza}
+    ports:
+      - "${DB_PORTA:-5432}:5432"
+    volumes:
+      - dados_contas:/var/lib/postgresql/data   # os dados ficam salvos aqui
+      - ./init:/docker-entrypoint-initdb.d:ro    # cria tabelas/functions/views na 1ª subida
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-casa} -d ${POSTGRES_DB:-contas_casa}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Interface web para adicionar, editar e excluir: http://localhost:8000
+  web:
+    build: ./web
+    container_name: contas_casa_web
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-casa}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-contas_casa}
+      TZ: ${TZ:-America/Fortaleza}
+    ports:
+      - "${WEB_PORTA:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  dados_contas:

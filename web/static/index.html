@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contas de Casa</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --card: #ffffff;
+    --ink: #1f2421;
+    --muted: #6b716d;
+    --line: #e4e1d9;
+    --accent: #2f6f4f;
+    --accent-soft: #e3efe8;
+    --danger: #b3412f;
+    --danger-soft: #f8e5e1;
+    --warn: #9a6a12;
+    --warn-soft: #fbf0d9;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 26px; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 14px; }
+
+  /* Painel de totais */
+  .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 22px 0 26px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .tile .rot { color: var(--muted); font-size: 13px; }
+  .tile .val { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .extra { font-size: 12.5px; color: var(--warn); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .extra.ok { color: var(--accent); }
+  /* conta paga: aparece apagada e com o valor riscado (não entra no total) */
+  tr.pago td { color: var(--muted); }
+  tr.pago td.num.dinheiro { text-decoration: line-through; }
+
+  /* Abas */
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .aba {
+    border: 0; background: none; padding: 10px 16px; font: inherit; color: var(--muted);
+    cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .aba:hover { color: var(--ink); }
+  .aba.ativa { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+
+  .painel { background: var(--card); border: 1px solid var(--line); border-top: 0;
+            border-radius: 0 0 var(--radius) var(--radius); padding: 16px; }
+  .barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .barra h2 { font-size: 17px; margin: 0; }
+
+  /* Tabela */
+  .tabela-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.acoes { text-align: right; width: 1%; }
+  tbody tr:hover { background: #fbfaf7; }
+  tr.editando, tr.editando:hover { background: var(--accent-soft); }
+  tr.nova td { background: #faf9f5; border-bottom: 0; }
+  tr.total td { font-weight: 650; border-top: 2px solid var(--ink); border-bottom: 0; }
+  .vazio { color: var(--muted); text-align: center; padding: 22px; }
+
+  input[type=text], input[type=number] {
+    font: inherit; padding: 6px 8px; border: 1px solid #cfcbc1; border-radius: 6px;
+    background: #fff; width: 100%; min-width: 70px;
+  }
+  input.curto { max-width: 80px; }
+  input.medio { max-width: 130px; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+
+  /* Botões */
+  .btn {
+    font: inherit; font-size: 13.5px; padding: 6px 11px; border-radius: 6px; cursor: pointer;
+    border: 1px solid #cfcbc1; background: #fff; color: var(--ink);
+  }
+  .btn:hover { background: #f1efe9; }
+  .btn.prim { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.prim:hover { filter: brightness(1.08); }
+  .btn.perigo { color: var(--danger); border-color: #e3c2bb; }
+  .btn.perigo:hover { background: var(--danger-soft); }
+  .btn + .btn { margin-left: 4px; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; background: #fff; }
+
+  /* Selo pago / pendente (clicável) */
+  .selo {
+    font: inherit; font-size: 12.5px; padding: 3px 10px; border-radius: 99px; cursor: pointer; border: 1px solid transparent;
+  }
+  .selo.sim { background: var(--accent-soft); color: var(--accent); }
+  .selo.nao { background: var(--warn-soft); color: var(--warn); }
+  .selo:hover { border-color: currentColor; }
+  label.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+
+  .topo-dir { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+
+  /* Janela de exportação */
+  #modal { position: fixed; inset: 0; background: rgba(20, 24, 22, .55); display: flex;
+           align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+  #modal[hidden] { display: none; }
+  .janela { background: var(--card); border-radius: 14px; max-width: 760px; width: 100%;
+            max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .janela-topo, .janela-acoes { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; gap: 8px; }
+  .janela-acoes { justify-content: flex-end; border-top: 1px solid var(--line); }
+  .janela-topo { border-bottom: 1px solid var(--line); }
+  .janela-img { overflow: auto; padding: 16px; background: #ebe8e1; }
+  .janela-img img { display: block; width: 100%; height: auto; border-radius: 8px; }
+
+  /* Aviso flutuante */
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px;
+    opacity: 0; transition: .2s; pointer-events: none; max-width: 90vw;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.erro { background: var(--danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Contas de Casa</h1>
+    <div class="topo-dir">
+      <span class="sub" id="hoje"></span>
+      <button class="btn prim" id="btn-exportar">Exportar mês como imagem</button>
+    </div>
+  </header>
+
+  <section class="resumo" id="resumo"></section>
+
+  <nav class="abas" id="abas"></nav>
+  <section class="painel" id="painel"></section>
+</div>
+<div id="toast"></div>
+
+<div id="modal" hidden>
+  <div class="janela">
+    <div class="janela-topo">
+      <strong>Imagem do mês</strong>
+      <button class="btn" data-modal="fechar">Fechar</button>
+    </div>
+    <div class="janela-img"><img id="previa" alt="Prévia da imagem das contas do mês"></div>
+    <div class="janela-acoes">
+      <button class="btn" data-modal="copiar">Copiar imagem</button>
+      <button class="btn prim" data-modal="baixar">Baixar imagem</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ----------------------------------------------------------------------------
+// Configuração das tabelas
+// ----------------------------------------------------------------------------
+const TABELAS = {
+  contas_casa: {
+    titulo: 'Contas de casa', singular: 'conta',
+    totalKey: 'contas_casa',
+    cols: [
+      { k: 'nome',          label: 'Conta',         tipo: 'texto' },
+      { k: 'valor',         label: 'Valor',         tipo: 'dinheiro' },
+      { k: 'dia_pagamento', label: 'Dia de pagamento', tipo: 'dia' },
+      { k: 'pago',          label: 'Situação',      tipo: 'pago' },
+    ],
+  },
+  pessoas_fisicas: {
+    titulo: 'Pessoas físicas', singular: 'pessoa',
+    totalKey: 'pessoas_fisicas',
+    cols: [
+      { k: 'nome',          label: 'Nome',          tipo: 'texto' },
+      { k: 'valor_a_pagar', label: 'Valor a pagar', tipo: 'dinheiro' },
+    ],
+  },
+  dividas: {
+    titulo: 'Dívidas', singular: 'dívida',
+    totalKey: 'dividas',
+    cols: [
+      { k: 'nome',           label: 'Dívida',          tipo: 'texto' },
+      { k: 'valor_parcela',  label: 'Valor da parcela', tipo: 'dinheiro' },
+      { k: 'dia_parcela',    label: 'Dia da parcela',  tipo: 'dia' },
+      { k: 'parcela_atual',  label: 'Parcela atual',   tipo: 'inteiro' },
+      { k: 'total_parcelas', label: 'Nº de parcelas',  tipo: 'inteiro' },
+      { k: 'valor_total',    label: 'Valor total',     tipo: 'dinheiro', total: true },
+    ],
+  },
+};
+// coluna que recebe o total na última linha de cada tabela
+TABELAS.contas_casa.cols[1].total = true;
+TABELAS.pessoas_fisicas.cols[1].total = true;
+
+const ABAS = Object.keys(TABELAS);
+let abaAtual = localStorage.getItem('aba') || 'contas_casa';
+if (!ABAS.includes(abaAtual)) abaAtual = 'contas_casa';
+let linhas = [];
+let editandoId = null;
+let resumoAtual = {};
+
+// ----------------------------------------------------------------------------
+// Utilidades
+// ----------------------------------------------------------------------------
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const dinheiro = v => (v === null || v === undefined || v === '') ? '' : brl.format(Number(v));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = sel => document.querySelector(sel);
+
+function toast(msg, erro = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show' + (erro ? ' erro' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.className = '', erro ? 4500 : 2200);
+}
+
+async function api(metodo, url, corpo) {
+  const r = await fetch(url, {
+    method: metodo,
+    headers: corpo ? { 'Content-Type': 'application/json' } : {},
+    body: corpo ? JSON.stringify(corpo) : undefined,
+  });
+  let dados = {};
+  try { dados = await r.json(); } catch (_) {}
+  if (!r.ok) throw new Error(dados.erro || `Erro ${r.status}`);
+  return dados;
+}
+
+// ----------------------------------------------------------------------------
+// Resumo (totais)
+// ----------------------------------------------------------------------------
+async function carregarResumo() {
+  resumoAtual = await api('GET', '/api/resumo');
+  const r = resumoAtual;
+  $('#resumo').innerHTML = `
+    <div class="tile"><div class="rot">Contas de casa a pagar</div><div class="val">${dinheiro(r.contas_casa)}</div>
+      <div class="extra ok">${Number(r.contas_pagas) > 0 ? 'Já pago: ' + dinheiro(r.contas_pagas) : ''}</div></div>
+    <div class="tile"><div class="rot">Pessoas físicas</div><div class="val">${dinheiro(r.pessoas_fisicas)}</div></div>
+    <div class="tile"><div class="rot">Dívidas (valor total)</div><div class="val">${dinheiro(r.dividas)}</div></div>
+`;
+}
+
+// ----------------------------------------------------------------------------
+// Abas
+// ----------------------------------------------------------------------------
+function desenharAbas() {
+  $('#abas').innerHTML = ABAS.map(a => `
+    <button class="aba ${a === abaAtual ? 'ativa' : ''}" data-aba="${a}">
+      ${TABELAS[a].titulo}
+    </button>`).join('');
+}
+$('#abas').addEventListener('click', e => {
+  const b = e.target.closest('[data-aba]');
+  if (!b) return;
+  abaAtual = b.dataset.aba;
+  try { localStorage.setItem('aba', abaAtual); } catch (_) {}
+  editandoId = null;
+  desenharAbas();
+  carregarAba();
+});
+
+async function carregarAba() {
+  try {
+    linhas = await api('GET', `/api/${abaAtual}`);
+    desenharTabela();
+  } catch (e) {
+    $('#painel').innerHTML = `<p class="vazio">${esc(e.message)}</p>`;
+  }
+}
+
+async function recarregar() {
+  await carregarResumo();   // primeiro os totais (a linha de total da tabela usa eles)
+  await carregarAba();
+}
+
+// ----------------------------------------------------------------------------
+// Células: modo leitura e modo edição
+// ----------------------------------------------------------------------------
+function celulaLeitura(col, linha) {
+  const v = linha[col.k];
+  switch (col.tipo) {
+    case 'dinheiro': return `<td class="num dinheiro">${dinheiro(v)}</td>`;
+    case 'dia':      return `<td class="num">${v ?? ''}</td>`;
+    case 'inteiro':
+      return `<td class="num">${v ?? ''}</td>`;
+    case 'pago':
+      return `<td><button class="selo ${v ? 'sim' : 'nao'}" data-acao="pago" data-id="${linha.id}"
+               title="Clique para mudar">${v ? 'Pago' : 'Pendente'}</button></td>`;
+    default: return `<td>${esc(v)}</td>`;
+  }
+}
+
+function campoEdicao(col, valor) {
+  const v = valor ?? '';
+  switch (col.tipo) {
+    case 'dinheiro':
+      return `<input type="number" step="0.01" min="0" class="medio" name="${col.k}" value="${esc(v)}" placeholder="0,00">`;
+    case 'dia':
+      return `<input type="number" min="1" max="31" class="curto" name="${col.k}" value="${esc(v)}" placeholder="1–31">`;
+    case 'inteiro':
+      return `<input type="number" min="1" class="curto" name="${col.k}" value="${esc(v)}">`;
+    case 'pago':
+      return `<label class="check"><input type="checkbox" name="${col.k}" ${valor ? 'checked' : ''}> Pago</label>`;
+    default:
+      return `<input type="text" name="${col.k}" value="${esc(v)}" maxlength="100" placeholder="${esc(col.label)}">`;
+  }
+}
+
+function celulaEdicao(col, valor) {
+  const cls = col.tipo === 'texto' || col.tipo === 'pago' ? '' : ' class="num"';
+  return `<td${cls}>${campoEdicao(col, valor)}</td>`;
+}
+
+function lerLinha(tr, cols) {
+  const dados = {};
+  for (const c of cols) {
+    const el = tr.querySelector(`[name="${c.k}"]`);
+    dados[c.k] = el.type === 'checkbox' ? el.checked : el.value;
+  }
+  return dados;
+}
+
+// ----------------------------------------------------------------------------
+// Tabela editável
+// ----------------------------------------------------------------------------
+function desenharTabela() {
+  const cfg = TABELAS[abaAtual];
+  const cols = cfg.cols;
+
+  const cabecalho = cols.map(c =>
+    `<th class="${['dinheiro','dia','inteiro'].includes(c.tipo) ? 'num' : ''}">${c.label}</th>`).join('') + '<th></th>';
+
+  const corpo = linhas.length === 0
+    ? `<tr><td colspan="${cols.length + 1}" class="vazio">Nenhuma ${cfg.singular} cadastrada ainda. Use a linha abaixo para adicionar.</td></tr>`
+    : linhas.map(l => {
+        if (l.id === editandoId) {
+          return `<tr class="editando" data-id="${l.id}">
+            ${cols.map(c => celulaEdicao(c, l[c.k])).join('')}
+            <td class="acoes">
+              <button class="btn prim" data-acao="salvar" data-id="${l.id}">Salvar</button><button class="btn" data-acao="cancelar">Cancelar</button>
+            </td></tr>`;
+        }
+        const extra = abaAtual === 'dividas'
+          ? `<button class="btn" data-acao="avancar" data-id="${l.id}" title="Paguei a parcela: passa para a próxima"
+               ${l.parcela_atual >= l.total_parcelas ? 'disabled' : ''}>+1 parcela</button>`
+          : '';
+        return `<tr data-id="${l.id}" class="${l.pago ? 'pago' : ''}" title="${l.pago ? 'Paga: não entra no total' : ''}">
+          ${cols.map(c => celulaLeitura(c, l)).join('')}
+          <td class="acoes">${extra}<button class="btn" data-acao="editar" data-id="${l.id}">Editar</button><button class="btn perigo" data-acao="excluir" data-id="${l.id}">Excluir</button></td>
+        </tr>`;
+      }).join('');
+
+  const novaLinha = `<tr class="nova" id="linha-nova">
+      ${cols.map(c => celulaEdicao(c, c.tipo === 'pago' ? false : (c.k === 'parcela_atual' ? 1 : ''))).join('')}
+      <td class="acoes"><button class="btn prim" data-acao="adicionar">Adicionar</button></td>
+    </tr>`;
+
+  const total = `<tr class="total">
+      ${cols.map((c, i) => i === 0 ? `<td>${abaAtual === 'contas_casa' ? 'Total a pagar' : 'Total'}</td>`
+        : c.total ? `<td class="num">${dinheiro(resumoAtual[cfg.totalKey])}</td>` : '<td></td>').join('')}
+      <td></td></tr>`;
+
+  const botaoZerar = abaAtual === 'contas_casa'
+    ? `<button class="btn" data-acao="zerar" title="Marca todas as contas como pendentes">Novo mês: marcar todas como pendentes</button>`
+    : '';
+
+  $('#painel').innerHTML = `
+    <div class="barra"><h2>${cfg.titulo}</h2>${botaoZerar}</div>
+    <div class="tabela-wrap"><table>
+      <thead><tr>${cabecalho}</tr></thead>
+      <tbody>${corpo}${novaLinha}${total}</tbody>
+    </table></div>`;
+
+  const foco = editandoId !== null
+    ? $(`tr.editando input[name="${cols[0].k}"]`)
+    : null;
+  if (foco) { foco.focus(); foco.select(); }
+}
+
+// ----------------------------------------------------------------------------
+// Ações (cliques e teclado)
+// ----------------------------------------------------------------------------
+$('#painel').addEventListener('click', async e => {
+  const b = e.target.closest('[data-acao]');
+  if (!b) return;
+  const acao = b.dataset.acao;
+  const id = b.dataset.id ? Number(b.dataset.id) : null;
+  const cfg = TABELAS[abaAtual];
+
+  try {
+    if (acao === 'editar')   { editandoId = id; desenharTabela(); return; }
+    if (acao === 'cancelar') { editandoId = null; desenharTabela(); return; }
+
+    if (acao === 'adicionar') {
+      const dados = lerLinha($('#linha-nova'), cfg.cols);
+      await api('POST', `/api/${abaAtual}`, dados);
+      toast(`${cfg.singular[0].toUpperCase() + cfg.singular.slice(1)} adicionada.`);
+      await recarregar();
+      $('#linha-nova input[type=text]')?.focus();
+    }
+    else if (acao === 'salvar') {
+      const tr = b.closest('tr');
+      await api('PUT', `/api/${abaAtual}/${id}`, lerLinha(tr, cfg.cols));
+      editandoId = null;
+      toast('Alterações salvas.');
+      await recarregar();
+    }
+    else if (acao === 'excluir') {
+      const linha = linhas.find(l => l.id === id);
+      if (!confirm(`Excluir "${linha?.nome}"? Isso não pode ser desfeito.`)) return;
+      await api('DELETE', `/api/${abaAtual}/${id}`);
+      toast(`"${linha?.nome}" excluída.`);
+      await recarregar();
+    }
+    else if (acao === 'pago') {
+      const linha = linhas.find(l => l.id === id);
+      await api('POST', `/api/contas_casa/${id}/pago`, { pago: !linha.pago });
+      await recarregar();
+    }
+    else if (acao === 'avancar') {
+      await api('POST', `/api/dividas/${id}/avancar`);
+      toast('Parcela avançada.');
+      await recarregar();
+    }
+    else if (acao === 'zerar') {
+      if (!confirm('Marcar todas as contas de casa como pendentes?')) return;
+      const r = await api('POST', '/api/contas_casa/zerar_pagos');
+      toast(`${r.qtd} conta(s) voltaram para pendente.`);
+      await recarregar();
+    }
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+// Enter salva/adiciona, Esc cancela a edição
+$('#painel').addEventListener('keydown', e => {
+  const tr = e.target.closest('tr');
+  if (!tr) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    tr.querySelector('[data-acao="salvar"], [data-acao="adicionar"]')?.click();
+  } else if (e.key === 'Escape' && tr.classList.contains('editando')) {
+    editandoId = null; desenharTabela();
+  }
+});
+
+// ----------------------------------------------------------------------------
+// Exportar o mês como imagem (desenhada num <canvas>, sem bibliotecas externas)
+// ----------------------------------------------------------------------------
+const IMG = {
+  largura: 900, margem: 40, escala: 2,
+  cor: { fundo: '#f6f4ef', cartao: '#ffffff', tinta: '#1f2421', fraco: '#6b716d', linha: '#e4e1d9',
+         verde: '#2f6f4f', verdeClaro: '#e3efe8', amarelo: '#9a6a12', amareloClaro: '#fbf0d9' },
+  fonte: (peso, tam) => `${peso} ${tam}px "Segoe UI", system-ui, -apple-system, Roboto, sans-serif`,
+};
+
+function mesAtual() {
+  const s = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return s[0].toUpperCase() + s.slice(1);
+}
+
+// corta o texto com "…" se não couber na coluna
+function caber(ctx, texto, max) {
+  texto = String(texto ?? '');
+  if (ctx.measureText(texto).width <= max) return texto;
+  while (texto.length && ctx.measureText(texto + '…').width > max) texto = texto.slice(0, -1);
+  return texto + '…';
+}
+
+function montarSecoes(contas, pessoas, dividas) {
+  const pagas = contas.filter(c => c.pago).reduce((s, c) => s + Number(c.valor), 0);
+  const aPagar = contas.filter(c => !c.pago).reduce((s, c) => s + Number(c.valor), 0);
+  const somaParcelas = dividas.reduce((s, d) => s + Number(d.valor_parcela), 0);
+  return [
+    {
+      titulo: 'Contas de casa',
+      cols: [
+        { label: 'Conta',    w: .46, get: r => r.nome },
+        { label: 'Dia',      w: .12, alin: 'right', get: r => r.dia_pagamento },
+        { label: 'Situação', w: .20, alin: 'center', selo: r => r.pago },
+        { label: 'Valor',    w: .22, alin: 'right', get: r => dinheiro(r.valor), riscar: r => r.pago },
+      ],
+      linhas: contas, apagada: r => r.pago,
+      total: { rotulo: 'Total a pagar', valor: aPagar },
+      nota: pagas > 0 ? `Já pago este mês: ${dinheiro(pagas)}` : '',
+    },
+    {
+      titulo: 'Pessoas físicas',
+      cols: [
+        { label: 'Nome',          w: .70, get: r => r.nome },
+        { label: 'Valor a pagar', w: .30, alin: 'right', get: r => dinheiro(r.valor_a_pagar) },
+      ],
+      linhas: pessoas,
+      total: { rotulo: 'Total', valor: pessoas.reduce((s, p) => s + Number(p.valor_a_pagar), 0) },
+    },
+    {
+      titulo: 'Dívidas',
+      cols: [
+        { label: 'Dívida',           w: .32, get: r => r.nome },
+        { label: 'Dia',              w: .09, alin: 'right', get: r => r.dia_parcela },
+        { label: 'Parcela',          w: .14, alin: 'right', get: r => `${r.parcela_atual}/${r.total_parcelas}` },
+        { label: 'Valor da parcela', w: .22, alin: 'right', get: r => dinheiro(r.valor_parcela) },
+        { label: 'Valor total',      w: .23, alin: 'right', get: r => dinheiro(r.valor_total) },
+      ],
+      linhas: dividas,
+      total: { rotulo: 'Total', valor: dividas.reduce((s, d) => s + Number(d.valor_total), 0) },
+      nota: dividas.length ? `Parcelas deste mês somam ${dinheiro(somaParcelas)}` : '',
+    },
+  ];
+}
+
+function alturaSecao(sec) {
+  const linhas = Math.max(sec.linhas.length, 1);
+  return 24 + 30 + 34 + linhas * 38 + 46 + (sec.nota ? 26 : 0) + 4 + 20;
+}
+
+function desenharImagem(secoes) {
+  const { largura, margem, escala, cor, fonte } = IMG;
+  const cabecalho = 110, rodape = 40;
+  const altura = cabecalho + secoes.reduce((s, sec) => s + alturaSecao(sec), 0) + rodape;
+
+  const cv = document.createElement('canvas');
+  cv.width = largura * escala; cv.height = altura * escala;
+  const ctx = cv.getContext('2d');
+  ctx.scale(escala, escala);
+  ctx.textBaseline = 'middle';
+
+  ctx.fillStyle = cor.fundo; ctx.fillRect(0, 0, largura, altura);
+
+  // título
+  ctx.fillStyle = cor.tinta; ctx.font = fonte(700, 30);
+  ctx.fillText('Contas de Casa', margem, 52);
+  ctx.fillStyle = cor.verde; ctx.font = fonte(600, 18);
+  ctx.fillText(mesAtual(), margem, 84);
+  ctx.fillStyle = cor.fraco; ctx.font = fonte(400, 13); ctx.textAlign = 'right';
+  ctx.fillText('Gerado em ' + new Date().toLocaleDateString('pt-BR'), largura - margem, 84);
+  ctx.textAlign = 'left';
+
+  let y = cabecalho;
+  const larguraUtil = largura - margem * 2;
+  const pad = 22;
+
+  for (const sec of secoes) {
+    const h = alturaSecao(sec) - 20;
+    // cartão
+    ctx.fillStyle = cor.cartao; ctx.strokeStyle = cor.linha; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(margem, y, larguraUtil, h, 12); ctx.fill(); ctx.stroke();
+
+    const x0 = margem + pad, w = larguraUtil - pad * 2;
+    let cy = y + 24 + 15;
+    ctx.fillStyle = cor.tinta; ctx.font = fonte(700, 18);
+    ctx.fillText(sec.titulo, x0, cy);
+    cy += 15 + 17;
+
+    // posições das colunas
+    let cx = x0;
+    const pos = sec.cols.map(c => { const p = { x: cx, w: c.w * w }; cx += c.w * w; return p; });
+    const textoEm = (txt, c, p, yy) => {
+      const max = p.w - 12;
+      const t = caber(ctx, txt, max);
+      if (c.alin === 'right') { ctx.textAlign = 'right'; ctx.fillText(t, p.x + p.w - 6, yy); }
+      else if (c.alin === 'center') { ctx.textAlign = 'center'; ctx.fillText(t, p.x + p.w / 2, yy); }
+      else { ctx.textAlign = 'left'; ctx.fillText(t, p.x + 6, yy); }
+      ctx.textAlign = 'left';
+      return ctx.measureText(t).width;
+    };
+
+    // cabeçalho das colunas
+    ctx.fillStyle = cor.fraco; ctx.font = fonte(600, 12);
+    sec.cols.forEach((c, i) => textoEm(c.label.toUpperCase(), c, pos[i], cy));
+    cy += 17;
+    ctx.fillStyle = cor.linha; ctx.fillRect(x0, cy, w, 1);
+
+    // linhas
+    if (!sec.linhas.length) {
+      cy += 19;
+      ctx.fillStyle = cor.fraco; ctx.font = fonte(400, 14); ctx.textAlign = 'center';
+      ctx.fillText('Nada cadastrado', x0 + w / 2, cy); ctx.textAlign = 'left';
+      cy += 19;
+    }
+    for (const r of sec.linhas) {
+      cy += 19;
+      const apagada = sec.apagada?.(r);
+      sec.cols.forEach((c, i) => {
+        const p = pos[i];
+        if (c.selo) {
+          const pago = c.selo(r), txt = pago ? 'Pago' : 'Pendente';
+          ctx.font = fonte(600, 12);
+          const tw = ctx.measureText(txt).width + 20, sx = p.x + p.w / 2 - tw / 2;
+          ctx.fillStyle = pago ? cor.verdeClaro : cor.amareloClaro;
+          ctx.beginPath(); ctx.roundRect(sx, cy - 11, tw, 22, 11); ctx.fill();
+          ctx.fillStyle = pago ? cor.verde : cor.amarelo; ctx.textAlign = 'center';
+          ctx.fillText(txt, sx + tw / 2, cy + 1); ctx.textAlign = 'left';
+          return;
+        }
+        ctx.font = fonte(i === 0 ? 500 : 400, 15);
+        ctx.fillStyle = apagada ? cor.fraco : cor.tinta;
+        const tw = textoEm(c.get(r), c, p, cy);
+        if (c.riscar?.(r)) {
+          const xEnd = c.alin === 'right' ? p.x + p.w - 6 : p.x + 6 + tw;
+          ctx.fillRect(xEnd - tw, cy, tw, 1.2);
+        }
+      });
+      cy += 19;
+      ctx.fillStyle = cor.linha; ctx.fillRect(x0, cy, w, 1);
+    }
+
+    // total
+    ctx.fillStyle = cor.tinta; ctx.fillRect(x0, cy, w, 2);
+    cy += 24;
+    ctx.font = fonte(700, 16);
+    ctx.fillText(sec.total.rotulo, x0 + 6, cy);
+    ctx.textAlign = 'right'; ctx.fillText(dinheiro(sec.total.valor), x0 + w - 6, cy); ctx.textAlign = 'left';
+    cy += 22;
+    if (sec.nota) {
+      ctx.fillStyle = cor.fraco; ctx.font = fonte(400, 13);
+      ctx.textAlign = 'right'; ctx.fillText(sec.nota, x0 + w - 6, cy); ctx.textAlign = 'left';
+    }
+
+    y += alturaSecao(sec);
+  }
+  return cv;
+}
+
+let imagemAtual = null;
+
+async function abrirExportacao() {
+  try {
+    const [contas, pessoas, dividas] = await Promise.all(
+      ['contas_casa', 'pessoas_fisicas', 'dividas'].map(t => api('GET', `/api/${t}`)));
+    imagemAtual = desenharImagem(montarSecoes(contas, pessoas, dividas));
+    $('#previa').src = imagemAtual.toDataURL('image/png');
+    $('#modal').hidden = false;
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function nomeArquivo() {
+  const d = new Date();
+  const mes = d.toLocaleDateString('pt-BR', { month: 'long' });
+  return `contas-${mes}-${d.getFullYear()}.png`;
+}
+
+$('#btn-exportar').addEventListener('click', abrirExportacao);
+$('#modal').addEventListener('click', async e => {
+  const acao = e.target.dataset.modal;
+  if (e.target.id === 'modal' || acao === 'fechar') { $('#modal').hidden = true; return; }
+  if (acao === 'baixar') {
+    const a = document.createElement('a');
+    a.href = imagemAtual.toDataURL('image/png');
+    a.download = nomeArquivo();
+    a.click();
+    toast('Imagem baixada.');
+  }
+  if (acao === 'copiar') {
+    try {
+      const blob = await new Promise(ok => imagemAtual.toBlob(ok, 'image/png'));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      toast('Imagem copiada. É só colar (Ctrl+V) no WhatsApp.');
+    } catch (_) {
+      toast('Este navegador não deixou copiar. Use "Baixar imagem".', true);
+    }
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#modal').hidden) $('#modal').hidden = true;
+});
+
+// ----------------------------------------------------------------------------
+// Início
+// ----------------------------------------------------------------------------
+$('#hoje').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+desenharAbas();
+recarregar().catch(e => toast(e.message, true));
+</script>
+</body>
+</html>
