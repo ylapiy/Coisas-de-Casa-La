@@ -48,6 +48,17 @@ TABELAS = {
                   " %(valor_total)s::numeric)",
         "excluir": "SELECT fn_excluir_divida(%(id)s::int)",
     },
+    "historico": {
+        "campos": ["mes", "valor_total", "observacao"],
+        # o mês vai para a tela como texto 'AAAA-MM' (formato do campo de mês)
+        "listar": "SELECT id, to_char(mes, 'YYYY-MM') AS mes, valor_total, observacao"
+                  " FROM historico_mensal ORDER BY historico_mensal.mes DESC",
+        "adicionar": "SELECT fn_adicionar_historico(%(mes)s::text, %(valor_total)s::numeric,"
+                     " %(observacao)s::text) AS id",
+        "editar": "SELECT fn_editar_historico(%(id)s::int, %(mes)s::text, %(valor_total)s::numeric,"
+                  " %(observacao)s::text)",
+        "excluir": "SELECT fn_excluir_historico(%(id)s::int)",
+    },
 }
 
 
@@ -168,6 +179,14 @@ def marcar_pago(id_):
 def zerar_pagos():
     qtd = sql("SELECT fn_zerar_pagos() AS qtd")[0]["qtd"]
     return jsonify(qtd=qtd)
+
+
+@app.post("/api/contas_casa/fechar_mes")
+def fechar_mes():
+    """Salva o total das contas de casa no histórico do mês escolhido e zera os pagos."""
+    mes = limpar((request.get_json(silent=True) or {}).get("mes"))
+    total = sql("SELECT fn_fechar_mes(%(mes)s::text) AS total", {"mes": mes})[0]["total"]
+    return jsonify(mes=mes, total=total)
 
 
 @app.post("/api/dividas/<int:id_>/avancar")

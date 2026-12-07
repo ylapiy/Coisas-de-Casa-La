@@ -101,9 +101,9 @@
   .topo-dir { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 
   /* Janela de exportação */
-  #modal { position: fixed; inset: 0; background: rgba(20, 24, 22, .55); display: flex;
+  .modal-fundo { position: fixed; inset: 0; background: rgba(20, 24, 22, .55); display: flex;
            align-items: center; justify-content: center; padding: 20px; z-index: 10; }
-  #modal[hidden] { display: none; }
+  .modal-fundo[hidden] { display: none; }
   .janela { background: var(--card); border-radius: 14px; max-width: 760px; width: 100%;
             max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
   .janela-topo, .janela-acoes { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; gap: 8px; }
@@ -111,6 +111,47 @@
   .janela-topo { border-bottom: 1px solid var(--line); }
   .janela-img { overflow: auto; padding: 16px; background: #ebe8e1; }
   .janela-img img { display: block; width: 100%; height: auto; border-radius: 8px; }
+
+  .janela.pequena { max-width: 460px; }
+  .janela-corpo { padding: 18px; display: grid; gap: 12px; }
+  .janela-corpo label { display: grid; gap: 6px; font-size: 13.5px; color: var(--muted); }
+  .janela-corpo input[type=month] { font: inherit; padding: 7px 9px; border: 1px solid #cfcbc1; border-radius: 6px; max-width: 220px; }
+  .fm-total { font-size: 15px; }
+  .fm-total strong { font-size: 24px; display: block; font-variant-numeric: tabular-nums; }
+  .janela-corpo ol { margin: 0; padding-left: 20px; color: var(--muted); font-size: 13.5px; }
+  .aviso { background: var(--warn-soft); color: var(--warn); padding: 9px 12px; border-radius: 8px; font-size: 13.5px; margin: 0; }
+  .aviso[hidden] { display: none; }
+
+  /* Histórico */
+  .hist-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .hist-numeros .tile { background: #fbfaf7; }
+  .hist-numeros .val { font-size: 20px; }
+  .delta { font-size: 12.5px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .delta.sobe { color: var(--warn); }
+  .delta.cai { color: var(--accent); }
+  .hist-vazio { color: var(--muted); background: #fbfaf7; border: 1px dashed var(--line); border-radius: var(--radius);
+                padding: 22px; text-align: center; margin-bottom: 16px; }
+  .grafico { position: relative; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 6px 4px; margin-bottom: 18px; overflow: hidden; }
+  .grafico svg { display: block; max-width: 100%; height: auto; touch-action: pan-y; }
+  .g-titulo { font-size: 13.5px; font-weight: 600; padding: 0 12px 4px; }
+  .g-grade { stroke: var(--line); stroke-width: 1; }
+  .g-base  { stroke: #cfcbc1; stroke-width: 1; }
+  .g-eixo  { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .g-area  { fill: var(--accent); opacity: .1; }
+  .g-linha { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .g-ponto { fill: var(--accent); stroke: #fff; stroke-width: 2; pointer-events: none; }
+  .g-valor { fill: var(--ink); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .g-cruz  { stroke: var(--muted); stroke-width: 1; pointer-events: none; }
+  .g-dica { position: absolute; background: var(--ink); color: #fff; border-radius: 8px; padding: 8px 11px;
+            font-size: 13px; pointer-events: none; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .g-dica[hidden] { display: none; }
+  .g-dica .d-mes { color: #cfd6d1; font-size: 12px; }
+  .g-dica .d-val { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .g-dica .delta { color: #e3e8e4; }
+  .g-dica .delta.sobe { color: #f3d08a; }
+  .g-dica .delta.cai { color: #a9dcc0; }
+  .g-dica .d-obs { color: #cfd6d1; font-style: italic; margin-top: 3px; white-space: normal; max-width: 240px; }
+  .dica-aba { color: var(--muted); font-size: 13px; }
 
   /* Aviso flutuante */
   #toast {
@@ -139,7 +180,7 @@
 </div>
 <div id="toast"></div>
 
-<div id="modal" hidden>
+<div id="modal" class="modal-fundo" hidden>
   <div class="janela">
     <div class="janela-topo">
       <strong>Imagem do mês</strong>
@@ -149,6 +190,33 @@
     <div class="janela-acoes">
       <button class="btn" data-modal="copiar">Copiar imagem</button>
       <button class="btn prim" data-modal="baixar">Baixar imagem</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-fechar" class="modal-fundo" hidden>
+  <div class="janela pequena">
+    <div class="janela-topo">
+      <strong>Fechar o mês</strong>
+      <button class="btn" data-fechar>Fechar</button>
+    </div>
+    <div class="janela-corpo">
+      <label>Mês que está sendo fechado
+        <input type="month" id="fm-mes" placeholder="AAAA-MM">
+      </label>
+      <div class="fm-total">Gasto do mês com contas de casa
+        <strong id="fm-valor"></strong>
+        <span class="sub" id="fm-detalhe"></span>
+      </div>
+      <ol>
+        <li>Esse valor fica salvo no <b>Histórico</b>.</li>
+        <li>Todas as contas voltam a ficar <b>pendentes</b> para o mês seguinte.</li>
+      </ol>
+      <p class="aviso" id="fm-aviso" hidden></p>
+    </div>
+    <div class="janela-acoes">
+      <button class="btn" data-fechar>Cancelar</button>
+      <button class="btn prim" id="fm-confirmar">Fechar mês</button>
     </div>
   </div>
 </div>
@@ -188,7 +256,21 @@ const TABELAS = {
       { k: 'valor_total',    label: 'Valor total',     tipo: 'dinheiro', total: true },
     ],
   },
+  historico: {
+    titulo: 'Histórico',
+    msgAdicionado: 'Mês adicionado ao histórico.',
+    vazio: 'Nenhum mês no histórico ainda. Use a linha abaixo para adicionar.',
+    rotulo: l => mesExtenso(l.mes),
+    totalRotulo: 'Média por mês',
+    totalCalc: ls => ls.length ? ls.reduce((s, l) => s + Number(l.valor_total), 0) / ls.length : 0,
+    cols: [
+      { k: 'mes',         label: 'Mês',          tipo: 'mes' },
+      { k: 'valor_total', label: 'Gasto no mês', tipo: 'dinheiro', total: true },
+      { k: 'observacao',  label: 'Observação',   tipo: 'opcional' },
+    ],
+  },
 };
+TABELAS.contas_casa.totalRotulo = 'Total a pagar';
 // coluna que recebe o total na última linha de cada tabela
 TABELAS.contas_casa.cols[1].total = true;
 TABELAS.pessoas_fisicas.cols[1].total = true;
@@ -271,7 +353,9 @@ async function carregarAba() {
 }
 
 async function recarregar() {
-  await carregarResumo();   // primeiro os totais (a linha de total da tabela usa eles)
+  // primeiro os totais (a linha de total da tabela usa eles);
+  // se der erro nos totais, mostra o aviso mas ainda carrega a tabela
+  try { await carregarResumo(); } catch (e) { toast(e.message, true); }
   await carregarAba();
 }
 
@@ -282,6 +366,8 @@ function celulaLeitura(col, linha) {
   const v = linha[col.k];
   switch (col.tipo) {
     case 'dinheiro': return `<td class="num dinheiro">${dinheiro(v)}</td>`;
+    case 'mes':      return `<td>${mesExtenso(v)}</td>`;
+    case 'opcional': return `<td>${v ? esc(v) : '<span class="sub">—</span>'}</td>`;
     case 'dia':      return `<td class="num">${v ?? ''}</td>`;
     case 'inteiro':
       return `<td class="num">${v ?? ''}</td>`;
@@ -301,6 +387,10 @@ function campoEdicao(col, valor) {
       return `<input type="number" min="1" max="31" class="curto" name="${col.k}" value="${esc(v)}" placeholder="1–31">`;
     case 'inteiro':
       return `<input type="number" min="1" class="curto" name="${col.k}" value="${esc(v)}">`;
+    case 'mes':
+      return `<input type="month" class="medio" name="${col.k}" value="${esc(v)}" placeholder="AAAA-MM" style="min-width:150px">`;
+    case 'opcional':
+      return `<input type="text" name="${col.k}" value="${esc(v)}" maxlength="200" placeholder="(opcional)">`;
     case 'pago':
       return `<label class="check"><input type="checkbox" name="${col.k}" ${valor ? 'checked' : ''}> Pago</label>`;
     default:
@@ -309,7 +399,7 @@ function campoEdicao(col, valor) {
 }
 
 function celulaEdicao(col, valor) {
-  const cls = col.tipo === 'texto' || col.tipo === 'pago' ? '' : ' class="num"';
+  const cls = ['texto', 'pago', 'mes', 'opcional'].includes(col.tipo) ? '' : ' class="num"';
   return `<td${cls}>${campoEdicao(col, valor)}</td>`;
 }
 
@@ -333,7 +423,7 @@ function desenharTabela() {
     `<th class="${['dinheiro','dia','inteiro'].includes(c.tipo) ? 'num' : ''}">${c.label}</th>`).join('') + '<th></th>';
 
   const corpo = linhas.length === 0
-    ? `<tr><td colspan="${cols.length + 1}" class="vazio">Nenhuma ${cfg.singular} cadastrada ainda. Use a linha abaixo para adicionar.</td></tr>`
+    ? `<tr><td colspan="${cols.length + 1}" class="vazio">${cfg.vazio || `Nenhuma ${cfg.singular} cadastrada ainda. Use a linha abaixo para adicionar.`}</td></tr>`
     : linhas.map(l => {
         if (l.id === editandoId) {
           return `<tr class="editando" data-id="${l.id}">
@@ -358,20 +448,28 @@ function desenharTabela() {
     </tr>`;
 
   const total = `<tr class="total">
-      ${cols.map((c, i) => i === 0 ? `<td>${abaAtual === 'contas_casa' ? 'Total a pagar' : 'Total'}</td>`
-        : c.total ? `<td class="num">${dinheiro(resumoAtual[cfg.totalKey])}</td>` : '<td></td>').join('')}
+      ${cols.map((c, i) => i === 0 ? `<td>${cfg.totalRotulo || 'Total'}</td>`
+        : c.total ? `<td class="num">${dinheiro(cfg.totalCalc ? cfg.totalCalc(linhas) : resumoAtual[cfg.totalKey])}</td>` : '<td></td>').join('')}
       <td></td></tr>`;
 
-  const botaoZerar = abaAtual === 'contas_casa'
-    ? `<button class="btn" data-acao="zerar" title="Marca todas as contas como pendentes">Novo mês: marcar todas como pendentes</button>`
+  const extraBarra = abaAtual === 'contas_casa'
+    ? `<button class="btn" data-acao="fechar-mes" title="Salva o gasto do mês no histórico e marca todas as contas como pendentes">Fechar mês</button>`
+    : abaAtual === 'historico'
+      ? `<span class="dica-aba">Preenchido pelo botão “Fechar mês”. Você também pode adicionar e editar à mão.</span>`
+      : '';
+  const historicoHtml = abaAtual === 'historico'
+    ? htmlHistorico([...linhas].sort((a, b) => a.mes.localeCompare(b.mes)))
     : '';
 
   $('#painel').innerHTML = `
-    <div class="barra"><h2>${cfg.titulo}</h2>${botaoZerar}</div>
+    <div class="barra"><h2>${cfg.titulo}</h2>${extraBarra}</div>
+    ${historicoHtml}
     <div class="tabela-wrap"><table>
       <thead><tr>${cabecalho}</tr></thead>
       <tbody>${corpo}${novaLinha}${total}</tbody>
     </table></div>`;
+
+  if (abaAtual === 'historico') ligarGrafico();
 
   const foco = editandoId !== null
     ? $(`tr.editando input[name="${cols[0].k}"]`)
@@ -396,7 +494,7 @@ $('#painel').addEventListener('click', async e => {
     if (acao === 'adicionar') {
       const dados = lerLinha($('#linha-nova'), cfg.cols);
       await api('POST', `/api/${abaAtual}`, dados);
-      toast(`${cfg.singular[0].toUpperCase() + cfg.singular.slice(1)} adicionada.`);
+      toast(cfg.msgAdicionado || `${cfg.singular[0].toUpperCase() + cfg.singular.slice(1)} adicionada.`);
       await recarregar();
       $('#linha-nova input[type=text]')?.focus();
     }
@@ -409,9 +507,10 @@ $('#painel').addEventListener('click', async e => {
     }
     else if (acao === 'excluir') {
       const linha = linhas.find(l => l.id === id);
-      if (!confirm(`Excluir "${linha?.nome}"? Isso não pode ser desfeito.`)) return;
+      const nome = cfg.rotulo ? cfg.rotulo(linha) : linha?.nome;
+      if (!confirm(`Excluir "${nome}"? Isso não pode ser desfeito.`)) return;
       await api('DELETE', `/api/${abaAtual}/${id}`);
-      toast(`"${linha?.nome}" excluída.`);
+      toast(`"${nome}" foi excluído(a).`);
       await recarregar();
     }
     else if (acao === 'pago') {
@@ -424,11 +523,8 @@ $('#painel').addEventListener('click', async e => {
       toast('Parcela avançada.');
       await recarregar();
     }
-    else if (acao === 'zerar') {
-      if (!confirm('Marcar todas as contas de casa como pendentes?')) return;
-      const r = await api('POST', '/api/contas_casa/zerar_pagos');
-      toast(`${r.qtd} conta(s) voltaram para pendente.`);
-      await recarregar();
+    else if (acao === 'fechar-mes') {
+      await abrirFechamento();
     }
   } catch (err) {
     toast(err.message, true);
@@ -667,8 +763,221 @@ $('#modal').addEventListener('click', async e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('#modal').hidden) $('#modal').hidden = true;
+  if (e.key === 'Escape') document.querySelectorAll('.modal-fundo').forEach(m => m.hidden = true);
 });
+
+// ----------------------------------------------------------------------------
+// Histórico: utilidades de mês
+// ----------------------------------------------------------------------------
+// '2026-12' -> Date(2026, 11, 1)
+const dataDoMes = m => { const [a, mm] = String(m).split('-').map(Number); return new Date(a, mm - 1, 1); };
+function mesExtenso(m) {
+  if (!m) return '';
+  const s = dataDoMes(m).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return s[0].toUpperCase() + s.slice(1);
+}
+const mesCurto = m => {
+  const d = dataDoMes(m);
+  return d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '') + '/' + String(d.getFullYear()).slice(2);
+};
+const mesTexto = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const pct = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+
+// Variação em relação ao mês anterior (lista em ordem crescente de mês)
+function variacao(lista, i) {
+  if (i <= 0) return null;
+  const ant = Number(lista[i - 1].valor_total), atual = Number(lista[i].valor_total);
+  return { dif: atual - ant, pct: ant > 0 ? (atual - ant) / ant * 100 : null };
+}
+// Texto + classe da variação. Para custo, subir é ruim (amarelo) e cair é bom (verde).
+function textoVariacao(v) {
+  if (!v) return { txt: 'Primeiro mês registrado', cls: '' };
+  if (v.dif === 0) return { txt: 'Igual ao mês anterior', cls: '' };
+  const sobe = v.dif > 0;
+  const quanto = v.pct === null ? dinheiro(Math.abs(v.dif)) : `${pct(Math.abs(v.pct))} (${sobe ? '+' : '−'}${dinheiro(Math.abs(v.dif))})`;
+  return { txt: `${sobe ? '▲ Subiu' : '▼ Caiu'} ${quanto} vs mês anterior`, cls: sobe ? 'sobe' : 'cai' };
+}
+
+// ----------------------------------------------------------------------------
+// Histórico: gráfico de linha (SVG desenhado à mão, sem bibliotecas)
+// ----------------------------------------------------------------------------
+// Passo "redondo" para o eixo: 1, 2, 2,5, 5 ou 10 vezes uma potência de 10
+function passoBonito(bruto) {
+  if (bruto <= 0) return 100;
+  const p = Math.pow(10, Math.floor(Math.log10(bruto)));
+  return [1, 2, 2.5, 5, 10].map(f => f * p).find(s => s >= bruto);
+}
+// Valores do eixo: inteiros por extenso abaixo de 10 mil, "12 mil" acima
+const rotuloEixo = v => v >= 10000
+  ? `R$ ${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`
+  : `R$ ${v.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`;
+
+let grafico = null;   // geometria do último gráfico desenhado (usada no hover)
+
+function htmlHistorico(lista /* crescente */) {
+  if (!lista.length) {
+    return `<div class="hist-vazio">Ainda não há meses no histórico. Ele é preenchido quando você usa
+      <b>Fechar mês</b> na aba Contas de casa, ou adicionando um mês à mão na tabela abaixo.</div>`;
+  }
+  // --- números do topo
+  const n = lista.length, ult = lista[n - 1];
+  const media = lista.reduce((s, r) => s + Number(r.valor_total), 0) / n;
+  const maior = lista.reduce((a, b) => Number(b.valor_total) > Number(a.valor_total) ? b : a);
+  const v = textoVariacao(variacao(lista, n - 1));
+  const numeros = `
+    <div class="hist-numeros">
+      <div class="tile"><div class="rot">Último mês · ${mesExtenso(ult.mes)}</div>
+        <div class="val">${dinheiro(ult.valor_total)}</div><div class="delta ${v.cls}">${v.txt}</div></div>
+      <div class="tile"><div class="rot">Média por mês</div><div class="val">${dinheiro(media)}</div>
+        <div class="delta">${n} ${n === 1 ? 'mês registrado' : 'meses registrados'}</div></div>
+      <div class="tile"><div class="rot">Maior gasto</div><div class="val">${dinheiro(maior.valor_total)}</div>
+        <div class="delta">${mesExtenso(maior.mes)}</div></div>
+    </div>`;
+
+  // --- geometria
+  const W = Math.max(340, ($('#painel').clientWidth || 900) - 34), H = 270;
+  const m = { t: 30, r: 26, b: 34, l: 80 }, folga = 18;
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const maxV = Math.max(...lista.map(r => Number(r.valor_total)));
+  const passo = passoBonito(maxV / 4);
+  const topo = Math.max(passo, Math.ceil(maxV / passo) * passo);
+  const xDe = i => n === 1 ? m.l + iw / 2 : m.l + folga + i * (iw - 2 * folga) / (n - 1);
+  const yDe = val => m.t + ih - (Number(val) / topo) * ih;
+  const pts = lista.map((r, i) => ({ x: xDe(i), y: yDe(r.valor_total), r, i }));
+  grafico = { pts, lista, m, W, H, ih };
+
+  // grade horizontal + rótulos do eixo Y
+  let grade = '';
+  for (let val = 0; val <= topo + 1e-9; val += passo) {
+    const y = yDe(val);
+    grade += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" class="g-grade"/>
+              <text x="${m.l - 10}" y="${y}" class="g-eixo" text-anchor="end" dominant-baseline="middle">${rotuloEixo(val)}</text>`;
+  }
+  // rótulos do eixo X (pula alguns se não couberem)
+  const cabe = Math.max(1, Math.floor(iw / 62)), pulo = Math.ceil(n / cabe);
+  const mostrar = new Set(pts.filter(p => p.i % pulo === 0).map(p => p.i));
+  if (!mostrar.has(n - 1)) {               // o último mês sempre aparece...
+    const anterior = Math.floor((n - 1) / pulo) * pulo;
+    if (anterior !== 0 && n - 1 - anterior < pulo) mostrar.delete(anterior);   // ...sem encavalar no vizinho
+    mostrar.add(n - 1);
+  }
+  const eixoX = pts.filter(p => mostrar.has(p.i))
+    .map(p => `<text x="${p.x}" y="${H - 10}" class="g-eixo" text-anchor="middle">${mesCurto(p.r.mes)}</text>`).join('');
+
+  const base = m.t + ih;
+  const linha = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ');
+  const area = n > 1 ? `<path d="${linha} L${pts[n - 1].x},${base} L${pts[0].x},${base} Z" class="g-area"/>` : '';
+  const marcas = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" class="g-ponto" data-i="${p.i}"/>`).join('');
+  // rótulo só no último ponto (o resto fica no tooltip e na tabela)
+  const lp = pts[n - 1];
+  const ancora = lp.x > W - m.r - 50 ? 'end' : 'middle';
+  const rotuloFim = `<text x="${lp.x}" y="${lp.y - 14}" class="g-valor" text-anchor="${ancora}">${dinheiro(lp.r.valor_total)}</text>`;
+
+  return `${numeros}
+    <div class="grafico" id="grafico">
+      <div class="g-titulo">Gasto com contas de casa por mês</div>
+      <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img"
+           aria-label="Gráfico do gasto com contas de casa por mês">
+        ${grade}
+        <line x1="${m.l}" x2="${W - m.r}" y1="${base}" y2="${base}" class="g-base"/>
+        ${eixoX}
+        ${area}
+        <line id="g-cruz" x1="0" x2="0" y1="${m.t}" y2="${base}" class="g-cruz" visibility="hidden"/>
+        <path d="${linha}" class="g-linha"/>
+        ${marcas}
+        ${rotuloFim}
+        <rect id="g-alvo" x="${m.l}" y="0" width="${iw}" height="${H - m.b + 10}" fill="transparent"/>
+      </svg>
+      <div class="g-dica" id="g-dica" hidden></div>
+    </div>`;
+}
+
+// Hover: linha vertical + dica com o mês mais próximo do mouse/dedo
+function ligarGrafico() {
+  const alvo = $('#g-alvo');
+  if (!alvo || !grafico) return;
+  const svg = alvo.ownerSVGElement, dica = $('#g-dica'), cruz = $('#g-cruz');
+  const mostrar = ev => {
+    const caixa = svg.getBoundingClientRect();
+    const x = (ev.clientX - caixa.left) * (grafico.W / caixa.width);
+    const p = grafico.pts.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a);
+    cruz.setAttribute('x1', p.x); cruz.setAttribute('x2', p.x); cruz.setAttribute('visibility', 'visible');
+    svg.querySelectorAll('.g-ponto').forEach(c => c.setAttribute('r', Number(c.dataset.i) === p.i ? 6 : 4));
+    const v = textoVariacao(variacao(grafico.lista, p.i));
+    dica.innerHTML = `<div class="d-mes">${mesExtenso(p.r.mes)}</div>
+      <div class="d-val">${dinheiro(p.r.valor_total)}</div>
+      <div class="delta ${v.cls}">${v.txt}</div>
+      ${p.r.observacao ? `<div class="d-obs">${esc(p.r.observacao)}</div>` : ''}`;
+    dica.hidden = false;
+    const px = p.x * (caixa.width / grafico.W), py = p.y * (caixa.height / grafico.H);
+    const larg = dica.offsetWidth;
+    dica.style.left = Math.min(Math.max(px - larg / 2, 0), caixa.width - larg) + 'px';
+    dica.style.top = Math.max(py - dica.offsetHeight - 14, 0) + 34 + 'px';
+  };
+  const esconder = () => {
+    dica.hidden = true; cruz.setAttribute('visibility', 'hidden');
+    svg.querySelectorAll('.g-ponto').forEach(c => c.setAttribute('r', 4));
+  };
+  alvo.addEventListener('pointermove', mostrar);
+  alvo.addEventListener('pointerdown', mostrar);
+  alvo.addEventListener('pointerleave', esconder);
+}
+
+// ----------------------------------------------------------------------------
+// Fechar o mês (guarda o gasto no histórico e marca as contas como pendentes)
+// ----------------------------------------------------------------------------
+let fechamento = { gasto: 0, historico: [] };
+
+async function abrirFechamento() {
+  try {
+    const [contas, historico] = await Promise.all([api('GET', '/api/contas_casa'), api('GET', '/api/historico')]);
+    const soma = f => contas.filter(f).reduce((s, c) => s + Number(c.valor), 0);
+    fechamento = { gasto: soma(() => true), historico };
+    // até o dia 15, sugere o mês passado (você está fechando o mês que acabou);
+    // depois do dia 15, sugere o mês atual
+    const hoje = new Date();
+    const sugestao = hoje.getDate() <= 15 ? new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1) : hoje;
+    $('#fm-mes').value = mesTexto(sugestao);
+    $('#fm-valor').textContent = dinheiro(fechamento.gasto);
+    $('#fm-detalhe').textContent =
+      `${contas.length} conta(s) · já pago ${dinheiro(soma(c => c.pago))} · pendente ${dinheiro(soma(c => !c.pago))}`;
+    avisoFechamento();
+    $('#modal-fechar').hidden = false;
+    $('#fm-mes').focus();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function avisoFechamento() {
+  const mes = $('#fm-mes').value;
+  const existe = fechamento.historico.find(h => h.mes === mes);
+  const aviso = $('#fm-aviso');
+  aviso.hidden = !existe;
+  if (existe) aviso.textContent =
+    `${mesExtenso(mes)} já está no histórico com ${dinheiro(existe.valor_total)}. Esse valor será substituído.`;
+  $('#fm-confirmar').disabled = !mes;
+}
+
+async function confirmarFechamento() {
+  const mes = $('#fm-mes').value;
+  if (!mes) return;
+  try {
+    const r = await api('POST', '/api/contas_casa/fechar_mes', { mes });
+    $('#modal-fechar').hidden = true;
+    toast(`${mesExtenso(mes)} salvo no histórico (${dinheiro(r.total)}). Contas marcadas como pendentes.`);
+    await recarregar();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+$('#fm-mes').addEventListener('input', avisoFechamento);
+$('#fm-confirmar').addEventListener('click', confirmarFechamento);
+$('#modal-fechar').addEventListener('click', e => {
+  if (e.target.id === 'modal-fechar' || e.target.hasAttribute('data-fechar')) $('#modal-fechar').hidden = true;
+});
+$('#fm-mes').addEventListener('keydown', e => { if (e.key === 'Enter') confirmarFechamento(); });
 
 // ----------------------------------------------------------------------------
 // Início
